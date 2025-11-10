@@ -1,0 +1,35 @@
+# Pfad anpassen
+$rootPath = "C:\Pfad\Zu\Deinem\Verzeichnis"
+
+function Get-FileHeader {
+    param (
+        [string]$FilePath,
+        [int]$ByteCount = 4
+    )
+    $fs = [System.IO.File]::OpenRead($FilePath)
+    $bytes = New-Object byte[] $ByteCount
+    $fs.Read($bytes, 0, $ByteCount) | Out-Null
+    $fs.Close()
+    return $bytes
+}
+
+Get-ChildItem -Path $rootPath -Recurse -Filter *.jpg | ForEach-Object {
+    $file = $_
+    try {
+        $h = Get-FileHeader -FilePath $file.FullName -ByteCount 4
+        $isJpeg = ($h[0] -eq 0xFF -and $h[1] -eq 0xD8)
+        $isPdf  = ($h[0] -eq 0x25 -and $h[1] -eq 0x50 -and $h[2] -eq 0x44 -and $h[3] -eq 0x46)
+
+        if ($isPdf -and -not $isJpeg) {
+            $newName = [IO.Path]::ChangeExtension($file.FullName, ".pdf")
+            Rename-Item -Path $file.FullName -NewName $newName
+            Write-Host "✅ Renamed: $($file.Name) -> $([IO.Path]::GetFileName($newName))"
+        }
+        else {
+            Write-Host "⏭ Skipped: $($file.Name) (JPEG: $isJpeg; PDF: $isPdf)"
+        }
+    }
+    catch {
+        Write-Warning "Fehler bei $($file.FullName): $_"
+    }
+}
